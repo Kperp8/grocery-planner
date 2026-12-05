@@ -4,6 +4,9 @@ declare(strict_types=1);
 
 namespace App\Controller;
 
+use App\Database;
+use App\repositories\RecipeRepository;
+
 final class DefaultController extends AppController
 {
     public function index(): void
@@ -20,7 +23,12 @@ final class DefaultController extends AppController
 
     public function recipes(): void
     {
-        $this->render('recipes', ['pageTitle' => 'Przepisy']);
+        $repository = new RecipeRepository((new Database())->connect());
+
+        $this->render('recipes', [
+            'pageTitle' => 'Przepisy',
+            'recipes' => $repository->findAll(),
+        ]);
     }
 
     public function pantry(): void

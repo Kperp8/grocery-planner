@@ -18,8 +18,33 @@ services:
       dockerfile: docker/php/Dockerfile
     volumes:
       - .:/app
+    depends_on:
+      db:
+        condition: service_healthy
     networks:
       - pg-network
+
+  db:
+    image: postgres:17-alpine
+    environment:
+      POSTGRES_USER: docker
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Ustaw POSTGRES_PASSWORD w pliku .env}
+      POSTGRES_DB: db
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+      - ./database/01-create-recipes.sql:/docker-entrypoint-initdb.d/01-create-recipes.sql:ro
+    ports:
+      - "5432:5432"
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U docker -d db"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+    networks:
+      - pg-network
+
+volumes:
+  postgres_data:
 
 networks:
   pg-network:
