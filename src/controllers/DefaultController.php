@@ -28,6 +28,26 @@ final class DefaultController extends AppController
         $this->render('pantry', ['pageTitle' => 'Spiżarnia']);
     }
 
+    public function shopping(): void
+    {
+        $this->render('shopping', ['pageTitle' => 'Lista zakupów']);
+    }
+
+    public function account(): void
+    {
+        $this->render('user-account', ['pageTitle' => 'Konto użytkownika']);
+    }
+
+    public function settings(): void
+    {
+        $this->render('settings', ['pageTitle' => 'Ustawienia']);
+    }
+
+    public function recipeAdd(): void
+    {
+        $this->render('recipe-add', ['pageTitle' => 'Dodaj przepis']);
+    }
+
     public function notFound(): void
     {
         $this->render('not-found', [
