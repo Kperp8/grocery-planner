@@ -4,8 +4,8 @@ Instrukcje dla agentów AI pracujących w repozytorium GroceryPlanner. Informacj
 
 ## 1. Stan projektu
 
-- Wczesny etap: aplikacja PHP z czterema zarejestrowanymi trasami GET (`/`, `/planner`, `/recipes`, `/pantry`) i stroną 404. Brak logiki domenowej, bazy danych i API.
-- Gotowych jest 9 statycznych widoków z Figmy („SmakPlan"), każdy z wersją desktopową i mobilną: `home`, `planner`, `recipes`, `pantry`, `shopping`, `not-found`, `user-account`, `settings`, `recipe-add`. Widoki `shopping`, `user-account`, `settings` i `recipe-add` **nie mają jeszcze tras ani metod w kontrolerze** (patrz sekcja 4).
+- Wczesny etap: aplikacja PHP z ośmioma zarejestrowanymi trasami GET (`/`, `/planner`, `/recipes`, `/pantry`, `/shopping`, `/account`, `/settings`, `/recipe-add`) i stroną 404. Brak logiki domenowej, bazy danych i API.
+- Gotowych jest 9 statycznych widoków z Figmy („SmakPlan"), każdy z wersją desktopową i mobilną: `home`, `planner`, `recipes`, `pantry`, `shopping`, `not-found`, `user-account`, `settings`, `recipe-add`. Widoki są obsługiwane przez odpowiadające im trasy i metody kontrolera; widok `user-account` jest dostępny pod `/account`.
 - Teksty UI są po polsku; identyfikatory w kodzie po angielsku.
 - README oznacza sekcje „Tech stack" i „Struktura projektu" jako WORK IN PROGRESS.
 
@@ -43,7 +43,7 @@ Ograniczenia do przestrzegania:
 - **Autoload**: `App\Controller\*` leży w `src/controllers/`, pozostałe `App\*` w `src/`. Classmap nie jest authoritative (`vendor/composer/ClassLoader.php`), więc nowe klasy działają bez `dump-autoload`, ale namespace musi odpowiadać ścieżce.
 - **Zmienne widoku**: `render()` wykonuje `extract($variables, EXTR_SKIP)`, lecz **żaden szablon nie używa zmiennych**. `pageTitle` przekazywany w `DefaultController` nie trafia do widoków; `<title>` jest zahardkodowany w każdym widoku w formacie `<Nazwa> — SmakPlan`.
 - **Ścieżki zasobów**: wszystkie widoki (łącznie z `not-found`) używają względnych `../css/…` i `../assets/…`, które działają tylko dla adresów jednosegmentowych (`/planner`, `/recipe-add`). Przy trasach zagnieżdżonych (np. `/recipes/5`) trzeba przejść na ścieżki absolutne.
-- **Brakujące trasy**: do podpięcia są `/shopping` (`shopping`), `/account` (`user-account`), `/settings` (`settings`) i `/recipe-add` (`recipe-add`); widoki linkują już do tych adresów, więc dziś kończą się one 404. Tras nie dodawano celowo (zakres prac obejmował tylko HTML/CSS).
+- Widoki dodatkowe są dostępne pod trasami `/shopping` (`shopping`), `/account` (`user-account`), `/settings` (`settings`) i `/recipe-add` (`recipe-add`).
 - **Linki zaślepki**: w `settings` linki „Prywatność i dane" i „Centrum pomocy" mają `href="#"`; widoków docelowych nie ma w Figmie.
 - **Metody HTTP**: `Routing::post()` istnieje, ale nie jest używany; `public/index.php` rejestruje wyłącznie GET.
 
@@ -78,7 +78,7 @@ docker compose exec php sh -c 'find public src -name \*.php -exec php -l {} \;'
 curl.exe -s -o NUL -w "%{http_code}\n" http://localhost:8080/planner
 ```
 
-Oczekiwane kody: `/`, `/planner`, `/recipes`, `/pantry` → 200; nieistniejąca ścieżka (np. `/nie-ma`) → 404 (dziś także `/shopping`, `/account`, `/settings`, `/recipe-add`, dopóki nie zostaną zarejestrowane). Logi: `docker compose logs php server`.
+Oczekiwane kody: `/`, `/planner`, `/recipes`, `/pantry`, `/shopping`, `/account`, `/settings`, `/recipe-add` → 200; nieistniejąca ścieżka (np. `/nie-ma`) → 404. Logi: `docker compose logs php server`.
 
 Build: brak osobnego kroku; obrazy budowane przez `docker compose up --build`.
 
