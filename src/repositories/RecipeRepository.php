@@ -21,6 +21,7 @@ final class RecipeRepository
         $statement = $this->database->query(
             'SELECT id, name, category, preparation_time_minutes, servings, description
              FROM recipes
+             WHERE is_public = TRUE
              ORDER BY created_at DESC'
         );
 
@@ -37,7 +38,8 @@ final class RecipeRepository
         $statement = $this->database->prepare(
             'SELECT id, name, category, preparation_time_minutes, servings, description
              FROM recipes
-             WHERE id = :id'
+             WHERE id = :id
+               AND is_public = TRUE'
         );
         $statement->execute(['id' => $id]);
 

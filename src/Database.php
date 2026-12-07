@@ -21,7 +21,8 @@ final class Database
     public function __construct()
     {
         $this->username = DB_USERNAME;
-        $this->password = DB_PASSWORD;
+        $password = getenv('DB_PASSWORD');
+        $this->password = $password === false ? DB_PASSWORD : $password;
         $this->host = DB_HOST;
         $this->port = DB_PORT;
         $this->database = DB_NAME;

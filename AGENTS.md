@@ -4,7 +4,7 @@ Instrukcje dla agentów AI pracujących w repozytorium GroceryPlanner. Informacj
 
 ## 1. Stan projektu
 
-- Wczesny etap: aplikacja PHP z ośmioma zarejestrowanymi trasami GET (`/`, `/planner`, `/recipes`, `/pantry`, `/shopping`, `/account`, `/settings`, `/recipe-add`) i stroną 404. Brak logiki domenowej, bazy danych i API.
+- Wczesny etap: aplikacja PHP z ośmioma zarejestrowanymi trasami GET (`/`, `/planner`, `/recipes`, `/pantry`, `/shopping`, `/account`, `/settings`, `/recipe-add`) i stroną 404. Trasa `/recipes` korzysta z PostgreSQL przez `Database` i `RecipeRepository`; pozostałe widoki są statyczne. Brak API i logiki planowania/zapasów.
 - Gotowych jest 9 statycznych widoków z Figmy („SmakPlan"), każdy z wersją desktopową i mobilną: `home`, `planner`, `recipes`, `pantry`, `shopping`, `not-found`, `user-account`, `settings`, `recipe-add`. Widoki są obsługiwane przez odpowiadające im trasy i metody kontrolera; widok `user-account` jest dostępny pod `/account`.
 - Teksty UI są po polsku; identyfikatory w kodzie po angielsku.
 - README oznacza sekcje „Tech stack" i „Struktura projektu" jako WORK IN PROGRESS.
@@ -18,6 +18,8 @@ src/controllers/          AppController (abstrakcyjny), DefaultController
 public/views/             szablony *.html.php (statyczny HTML z Figmy, bez kodu PHP)
 public/css/               jeden arkusz na widok: <nazwa>-style.css (desktop + mobile w jednym pliku)
 public/assets/<widok>/    SVG/PNG z Figmy, nazwy to skrót hash (np. 3ee524b40b.svg); katalog pulpitu to main-screen
+database/                 schemat PostgreSQL, dane demonstracyjne i przykładowe zapytania SQL
+src/models/, src/repositories/  model Recipe i repozytorium PostgreSQL
 docker/php/, docker/nginx/  Dockerfile'e; nginx.conf
 vendor/                   generowany przez Composera (gitignored)
 ```
@@ -26,8 +28,8 @@ vendor/                   generowany przez Composera (gitignored)
 
 - PHP 8.3 (`docker/php/Dockerfile`: `php:8.3-fpm-alpine`). Każdy plik PHP zaczyna się od `declare(strict_types=1);`. **BRAK** deklaracji wersji PHP w `composer.json`.
 - Composer: wyłącznie autoload PSR-4 (`composer.json`). Brak `require`/`require-dev`, brak `composer.lock`.
-- Rozszerzenia PHP w obrazie: opcache, zip, gd, bcmath, pgsql, pdo_pgsql. Żaden kod ich dziś nie używa (pgsql/pdo_pgsql są pozostałością po usuniętej usłudze bazy danych).
-- Usługi w `docker-compose.yaml`: `server` (nginx) i `php` (PHP-FPM), obie w sieci `pg-network`. Nie ma innych usług; PostgreSQL, Ollama, Mailpit i pgAdmin zostały usunięte, bo żaden kod ich nie używał.
+- Rozszerzenia PHP w obrazie: opcache, zip, gd, bcmath, pgsql i pdo_pgsql. `src/Database.php` używa PDO PostgreSQL.
+- Usługi w `docker-compose.yaml`: `server` (nginx), `php` (PHP-FPM) i `db` (PostgreSQL 17), w sieci `pg-network`.
 - Frontend: HTML + CSS. Brak JavaScript (widoki nie zawierają `<script>`), brak `package.json` i narzędzi buildowych.
 
 ## 4. Architektura i przepływ żądania
@@ -36,6 +38,7 @@ vendor/                   generowany przez Composera (gitignored)
 2. `public/index.php` rejestruje trasy przez `$routing->get(...)` i wywołuje `Routing::dispatch()`.
 3. Kontroler musi dziedziczyć po `App\Controller\AppController`; w przeciwnym razie `Routing` rzuca `RuntimeException`.
 4. `AppController::render('<widok>', $vars)` wykonuje `require public/views/<widok>.html.php`; rzuca wyjątek, gdy plik nie istnieje.
+5. Trasa `/recipes` pobiera publiczne rekordy przez `RecipeRepository`; zapisane kategorie są tekstem wymaganym przez istniejący model `Recipe`.
 
 Ograniczenia do przestrzegania:
 
@@ -49,7 +52,7 @@ Ograniczenia do przestrzegania:
 
 ## 5. Uruchamianie
 
-Plik `.env` w katalogu głównym jest opcjonalny. Jest w `.gitignore` i nie jest śledzony przez git. Compose czyta z niego tylko `APP_PORT` (domyślnie 8080). **BRAK** `.env.example`.
+Plik `.env` w katalogu głównym jest lokalny i nie jest śledzony przez git. Compose odczytuje z niego opcjonalny `APP_PORT` (domyślnie 8080) i wymagany `POSTGRES_PASSWORD`; hasło jest przekazywane do PHP jako `DB_PASSWORD`. **BRAK** `.env.example`.
 
 ```powershell
 docker compose up --build -d
@@ -76,7 +79,12 @@ docker compose exec php sh -c 'find public src -name \*.php -exec php -l {} \;'
 
 # Smoke test tras (wymaga działającego docker compose up)
 curl.exe -s -o NUL -w "%{http_code}\n" http://localhost:8080/planner
+
+# Przykładowe zapytania do PostgreSQL (zapytanie nr 9 modyfikuje dane)
+docker compose exec -T db psql -U docker -d db -v ON_ERROR_STOP=1 -f /database/03-example-queries.sql
 ```
+
+`01-schema.sql` i `02-seed.sql` są wykonywane automatycznie tylko dla pustego wolumenu PostgreSQL. Zmiany istniejącej bazy wymagają migracji.
 
 Oczekiwane kody: `/`, `/planner`, `/recipes`, `/pantry`, `/shopping`, `/account`, `/settings`, `/recipe-add` → 200; nieistniejąca ścieżka (np. `/nie-ma`) → 404. Logi: `docker compose logs php server`.
 
@@ -115,16 +123,16 @@ Ryzyka do rozważenia (nie są częścią tego dokumentu do naprawy):
 
 ## 9. Braki informacji (**BRAK**)
 
-- **Dane**: brak kodu łączącego się z bazą, brak migracji i schematu. Nie wiadomo, jak modelowane są przepisy, spiżarnia i plan. Gdy pojawi się baza, trzeba będzie ponownie dodać usługę do `docker-compose.yaml` i zmienne do `.env`.
-- **Logika domenowa**: brak modeli, serwisów i endpointów API; `DefaultController` zwraca wyłącznie statyczne strony.
+- **Dane**: schemat projektu znajduje się w `database/01-schema.sql`, przykładowe dane w `database/02-seed.sql`, a zapytania w `database/03-example-queries.sql`. Nie ma jeszcze migracji istniejących baz.
+- **Logika domenowa**: `Recipe` i `RecipeRepository` obsługują podstawowy odczyt/zapis przepisu; planowanie posiłków, zapasy, zakupy i API nie są zaimplementowane.
 - **Frontend interaktywny**: brak JS. Nie wiadomo, czy jest planowany i jaka technologia.
 - **Widoki spoza Figmy**: brak ekranów logowania/rejestracji, szczegółów i edycji przepisu, „Prywatność i dane" oraz „Centrum pomocy". Nie dodawaj ich bez projektu w Figmie.
 - **Wersja PHP**: brak ograniczenia w `composer.json`; jedynym źródłem jest Dockerfile.
-- **Konfiguracja**: brak `.env.example`, brak opisu zmiennych w README, brak konfiguracji produkcyjnej.
+- **Konfiguracja**: brak `.env.example` i konfiguracji produkcyjnej; README opisuje podstawowe ustawienia PostgreSQL. Autoryzacja użytkowników oraz izolacja odczytów muszą być dodane w aplikacji; PostgreSQL RLS nie jest włączone.
 - **Jakość**: brak testów, lintera i CI, więc nie ma ustalonego progu jakości.
-- **README**: `cd GroceryPlanner` nie zgadza się z nazwą katalogu klonowanego z `grocery-planner.git`; brak kroku z `.env`; sekcje Tech stack i Struktura są niewypełnione.
+- **README**: `cd GroceryPlanner` nie zgadza się z nazwą katalogu klonowanego z `grocery-planner.git`; sekcje Tech stack i Struktura są niewypełnione.
 - **Licencja**: brak pliku LICENSE.
-- **Nieużywane elementy**: `public/views/nav.html.php` nie jest włączany przez żaden widok. Pusty katalog `docker/db/` pozostał na dysku po usunięciu usługi `db`; nie jest śledzony przez git.
+- **Nieużywane elementy**: `public/views/nav.html.php` nie jest włączany przez żaden widok. Katalog `docker/db/` nie zawiera konfiguracji używanej przez usługę PostgreSQL w Compose.
 
 ## 10. Zasady dla agentów
 
