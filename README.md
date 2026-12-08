@@ -47,6 +47,29 @@ i założenia schematu znajdują się w [database/README.md](database/README.md)
 
 Formularz dodawania przepisu pozostaje statyczny i nie zapisuje danych.
 
+## Modele i repozytoria
+
+Każda tabela schematu ma model w `src/models` i repozytorium w
+`src/repositories`. Repozytoria przyjmują połączenie PDO i udostępniają
+`findAll`, `find`, `save`, `update` i `delete`. `save` dodaje rekord, a `update`
+aktualizuje istniejący; obie metody odświeżają model o wartości zwrócone przez
+bazę. Klucz złożony przekazuje się do `find` i `delete` jako tablicę nazw
+kolumn, np. `['recipe_id' => 1, 'tag_id' => 2]`. Dla tabel zawierających
+wyłącznie klucz złożony zmiana przypisania wymaga usunięcia i dodania rekordu.
+
+Wartości PostgreSQL `NUMERIC` są w modelach tekstem, aby nie tracić precyzji;
+daty i czasy również są tekstem w formacie zwracanym przez PostgreSQL.
+Identyfikatory generowane przez bazę i znaczniki czasu są uzupełniane po
+zapisie. Kolumna `quantity_to_buy` jest wyliczana przez bazę. Salda partii
+nie można zapisać bezpośrednio: nowa partia ma zerowy stan, a zmiany salda
+rejestruje się w `pantry_transactions`. Ruchów nie można edytować ani usuwać.
+Do zużycia zapasu dla posiłku służy `PlannedMealRepository::consume()`.
+
+Repozytorium przepisów nadal udostępnia publicznie tylko publiczne przepisy.
+Pozostałe repozytoria są niskopoziomowymi DAO i **nie implementują
+uwierzytelniania ani autoryzacji**; przed użyciem w funkcjach użytkownika
+trzeba ograniczyć odczyt i zapis do uprawnionego właściciela.
+
 ## Struktura projektu
 
 ***---WORK IN PROGRESS---***

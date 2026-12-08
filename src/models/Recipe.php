@@ -13,6 +13,13 @@ final class Recipe
         public int $servings,
         public ?string $description = null,
         public ?int $id = null,
+        public ?int $userId = null,
+        public int $cookingTimeMinutes = 0,
+        public string $difficulty = 'medium',
+        public ?string $imageUrl = null,
+        public bool $isPublic = true,
+        public ?string $createdAt = null,
+        public ?string $updatedAt = null,
     ) {
     }
 }
